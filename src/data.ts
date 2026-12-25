@@ -3,7 +3,8 @@ export interface Room {
   volcano: string; // MUHABURA, GAHINGA, SABYINYO, BISOKE, KARISIMBI
   meaning: string; // what the Kinyarwanda name means
   elevation: string; // peak elevation, for flavor
-  image: string;
+  images?: string[]; // Multiple images for the room
+  image?: string; // Deprecated: single image for backward compatibility
   price: number;
   currency: "USD";
   tier: "VIP" | "Standard";
@@ -18,7 +19,12 @@ export const rooms: Room[] = [
     volcano: "KARISIMBI",
     meaning: '"The Guide" — tallest of the five, visible for miles',
     elevation: "4,127 m",
-    image: "https://images.pexels.com/photos/9130978/pexels-photo-9130978.jpeg?auto=compress&cs=tinysrgb&w=1200",
+    images: [
+      "https://images.pexels.com/photos/9130978/pexels-photo-9130978.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/237371/pexels-photo-237371.jpeg?auto=compress&cs=tinysrgb&w=1200"
+    ],
     price: 50,
     currency: "USD",
     tier: "VIP",
@@ -31,28 +37,32 @@ export const rooms: Room[] = [
     volcano: "GAHINGA",
     meaning: '"A Little Pile of Stones" — the smallest, gentlest peak',
     elevation: "3,474 m",
-    image:
-      "/vip-room.jpeg",
+    images: [
+      "https://images.pexels.com/photos/262048/pexels-photo-262048.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200"
+    ],
     price: 30,
     currency: "USD",
     tier: "Standard",
     description:
       "Our coziest room, named after the smallest of the Virunga volcanoes — warm, unhurried, easy to love.",
-    
   },
   {
     numeral: "III",
     volcano: "SABYINYO",
     meaning: '"Old Man\'s Teeth" — the oldest, jagged-peaked volcano',
     elevation: "3,669 m",
-    image:
+    images: [
       "https://images.pexels.com/photos/30708768/pexels-photo-30708768.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200"
+    ],
     price: 30,
     currency: "USD",
     tier: "Standard",
     description:
       "Named for the range's oldest volcano and the slopes where our gorilla families are most often found.",
-   
     badge: "Gorilla Zone View",
   },
   {
@@ -60,28 +70,33 @@ export const rooms: Room[] = [
     volcano: "BISOKE",
     meaning: '"Rainy" — home to a crater lake at its summit',
     elevation: "3,711 m",
-    image:
-      "/vip-room.jpeg",
+    images: [
+      "https://images.pexels.com/photos/258192/pexels-photo-258192.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200"
+    ],
     price: 30,
     currency: "USD",
     tier: "Standard",
     description:
       "A bright, forest-facing room named for the volcano famous for the crater lake waiting at its summit.",
-    
   },
   {
     numeral: "V",
     volcano: "MUHABURA",
     meaning: '"White Shell" — the tallest peak in the Virunga range',
     elevation: "4,507 m",
-    image:
+    images: [
       "https://images.pexels.com/photos/35258541/pexels-photo-35258541.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200",
+      "https://images.pexels.com/photos/237371/pexels-photo-237371.jpeg?auto=compress&cs=tinysrgb&w=1200"
+    ],
     price: 30,
     currency: "USD",
     tier: "Standard",
     description:
       "Our flagship suite, named for the highest of the Five Virunga volcanoes — the resort's grandest room.",
-  
     badge: "Flagship Suite",
   },
 ];

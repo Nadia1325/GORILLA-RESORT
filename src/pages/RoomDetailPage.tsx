@@ -1,22 +1,24 @@
 import { FormEvent, useMemo, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
-import { rooms } from "../data";
-import { api } from "../api";
+import { api, mediaSrc } from "../api";
 import { DatePicker } from "../components/ui/date-picker";
 import { Loader2 } from "lucide-react";
+import { usePublicRooms } from "../hooks/usePublicRooms";
+import { useSiteImages } from "../hooks/useSiteImage";
 
 const gallery = [
-  "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200",
-  "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200",
-  "https://images.pexels.com/photos/237371/pexels-photo-237371.jpeg?auto=compress&cs=tinysrgb&w=1200",
+  { slot: "rooms.gallery.1", src: "https://images.pexels.com/photos/271624/pexels-photo-271624.jpeg?auto=compress&cs=tinysrgb&w=1200" },
+  { slot: "rooms.gallery.2", src: "https://images.pexels.com/photos/164595/pexels-photo-164595.jpeg?auto=compress&cs=tinysrgb&w=1200" },
+  { slot: "rooms.gallery.3", src: "https://images.pexels.com/photos/237371/pexels-photo-237371.jpeg?auto=compress&cs=tinysrgb&w=1200" },
 ];
 
 export default function RoomDetailPage() {
   const { slug } = useParams();
   const [params] = useSearchParams();
   const navigate = useNavigate();
-
-  const room = rooms.find(r => r.volcano.toLowerCase() === slug);
+  const { rooms, loading } = usePublicRooms();
+  const room = rooms.find((r: any) => r.volcano.toLowerCase() === slug) || null;
+  const siteImage = useSiteImages();
 
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
@@ -41,11 +43,19 @@ export default function RoomDetailPage() {
   const [checkIn, setCheckIn] = useState(initial.checkIn);
   const [checkOut, setCheckOut] = useState(initial.checkOut);
 
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-sand-50 p-10 pt-32 dark:bg-tide-950">
+        <p className="text-center text-muted-foreground">Loading room...</p>
+      </main>
+    );
+  }
+
   if (!room) {
     return (
-      <main className="min-h-screen bg-sand-50 p-10 pt-32">
-        <p>Room not found.</p>
-        <Link to="/rooms">View all rooms</Link>
+      <main className="min-h-screen bg-sand-50 p-10 pt-32 dark:bg-tide-950">
+        <p className="text-tide-700 dark:text-sand-50">Room not found.</p>
+        <Link to="/rooms" className="text-tide-700 dark:text-gold-300">View all rooms</Link>
       </main>
     );
   }
@@ -103,7 +113,20 @@ export default function RoomDetailPage() {
     }
   };
 
-  const photos = [room.image, ...gallery];
+  const fallbackGallery = gallery.map((item) => siteImage(item.slot, item.src).src);
+  const photos: string[] = (Array.isArray(room.images) && room.images.length > 0
+    ? room.images
+    : [room.image, ...fallbackGallery].filter(Boolean)).map(mediaSrc);
+  const bookable = (room.availability ?? "available") === "available";
+  const amenities: string[] = Array.isArray(room.amenities) && room.amenities.length > 0
+    ? room.amenities
+    : [
+        "Private bathroom",
+        room.volcano === "KARISIMBI" ? "Full board" : "Half board",
+        "Wi-Fi",
+        "Mountain atmosphere",
+        ...(room.volcano === "KARISIMBI" ? ["Private kitchen"] : []),
+      ];
 
   return (
     <main className="min-h-screen bg-sand-50 pb-20 pt-24 dark:bg-tide-950">
@@ -123,7 +146,7 @@ export default function RoomDetailPage() {
           />
 
           <div className="grid grid-cols-2 gap-4">
-            {photos.slice(1).map((photo, i) => (
+            {photos.slice(1).map((photo: string, i: number) => (
               <img
                 key={photo}
                 src={photo}
@@ -156,13 +179,7 @@ export default function RoomDetailPage() {
             </p>
 
             <div className="mt-7 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
-  {[
-    "Private bathroom",
-    room.volcano === "KARISIMBI" ? "Full board" : "Half board",
-    "Wi-Fi",
-    "Mountain atmosphere",
-    ...(room.volcano === "KARISIMBI" ? ["Private kitchen"] : []),
-  ].map((x) => (
+  {amenities.map((x) => (
     <span
       key={x}
       className="rounded-xl bg-sand-100 p-3 text-center dark:bg-tide-900"
@@ -313,8 +330,13 @@ export default function RoomDetailPage() {
               />
             </label>
 
+            {!bookable && (
+              <p className="mt-5 rounded-xl bg-sand-100 p-3 text-sm text-ink/70 dark:bg-tide-900 dark:text-sand-100/70">
+                This room is not accepting bookings at the moment. Please choose another room.
+              </p>
+            )}
             <button
-              disabled={sending}
+              disabled={sending || !bookable}
               className="btn-primary mt-5 w-full disabled:cursor-not-allowed disabled:opacity-60"
             >
               {sending && <Loader2 className="h-4 w-4 animate-spin" />}

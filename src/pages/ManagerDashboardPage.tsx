@@ -12,6 +12,9 @@ import { DateRangeFilter } from "@/components/manager/date-range-filter";
 import { getPeriodBounds, isWithin, type CustomRange, type DateRangeKey } from "@/lib/date-range";
 import { OverviewSection } from "@/components/manager/sections/overview-section";
 import { BookingsSection } from "@/components/manager/sections/bookings-section";
+import { RoomsSection } from "@/components/manager/sections/rooms-section";
+import { MediaSection } from "@/components/manager/sections/media-section";
+import { ToastProvider } from "@/components/manager/feedback";
 import { MessagesSection } from "@/components/manager/sections/messages-section";
 import { SubscribersSection } from "@/components/manager/sections/subscribers-section";
 import { EmailActivitySection } from "@/components/manager/sections/email-activity-section";
@@ -144,6 +147,11 @@ export default function ManagerDashboardPage() {
     finally { setDeleteBusyId(""); }
   };
 
+  // Keeps the overview (room rates etc.) in step after room changes.
+  const refreshDashboard = () => {
+    api.managerDashboard().then(setData).catch(() => {});
+  };
+
   const deleteBooking = async (booking: Booking) => {
     if (!window.confirm(`Delete booking ${booking.id}? This will release the dates.`)) return;
     setAction(booking.id);
@@ -226,8 +234,10 @@ export default function ManagerDashboardPage() {
   const DATE_FILTERED_SECTIONS: DashboardSection[] = ["overview", "bookings", "messages", "subscribers"];
 
   const sectionTitles: Record<DashboardSection, string> = {
-    overview: "Overview",
+    overview: "Dashboard Overview",
     bookings: "Bookings",
+    rooms: "Room Management",
+    media: "Website Media Library",
     messages: "Messages",
     subscribers: "Subscribers",
     emails: "Email activity",
@@ -241,6 +251,10 @@ export default function ManagerDashboardPage() {
         return <OverviewSection bookings={bookings} rooms={data?.rooms || []} dateRange={dateRange} customRange={customRange} />;
       case "bookings":
         return <BookingsSection bookings={filterByPeriod(bookings, "createdAt")} actionId={action} onDelete={deleteBooking} />;
+      case "rooms":
+        return <RoomsSection onChanged={refreshDashboard} />;
+      case "media":
+        return <MediaSection />;
       case "messages":
         return <MessagesSection messages={filterByPeriod(messages, "createdAt")} busyId={deleteBusyId} onDelete={deleteMessage} />;
       case "subscribers":
@@ -272,9 +286,11 @@ export default function ManagerDashboardPage() {
   };
 
   return (
-    <main className="min-h-screen bg-background">
-      <div className="mx-auto flex max-w-[1600px]">
-        <aside className="sticky top-0 hidden h-screen w-64 shrink-0 border-r border-border/10 lg:block">
+    <ToastProvider>
+    <main className="h-[100dvh] overflow-hidden bg-background">
+      {/* Only the content column scrolls, so the sidebar always stays in place. */}
+      <div className="mx-auto flex h-full max-w-[1600px]">
+        <aside className="hidden h-full w-64 shrink-0 border-r border-border/10 lg:block">
           <DashboardSidebar
             active={section}
             onNavigate={setSection}
@@ -299,7 +315,7 @@ export default function ManagerDashboardPage() {
           </SheetContent>
         </Sheet>
 
-        <div className="min-w-0 flex-1">
+        <div className="h-full min-w-0 flex-1 overflow-y-auto">
           <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-border/10 bg-background/90 px-4 py-4 backdrop-blur sm:px-6 lg:hidden">
             <Button variant="outline" size="icon" onClick={() => setMobileNavOpen(true)} aria-label="Open navigation">
               <Menu className="h-4 w-4" />
@@ -337,5 +353,6 @@ export default function ManagerDashboardPage() {
         </div>
       </div>
     </main>
+    </ToastProvider>
   );
 }

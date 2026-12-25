@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { rooms } from "../data";
 import { api } from "../api";
+import { usePublicRooms, roomMainImage } from "../hooks/usePublicRooms";
 
 export default function RoomsPage() {
   const [params] = useSearchParams();
@@ -21,6 +21,7 @@ export default function RoomsPage() {
   const packageName =
     params.get("package") || "";
 
+  const { rooms, loading } = usePublicRooms();
   const [unavailable, setUnavailable] =
     useState<string[]>([]);
 
@@ -60,12 +61,23 @@ export default function RoomsPage() {
 
         return (
           matchesRequested &&
+          (room.availability ?? "available") === "available" &&
           !unavailable.includes(roomLabel)
         );
       }),
-    [requested, unavailable]
+    [requested, unavailable, rooms]
   );
 
+
+  if (loading) {
+    return (
+      <main className="min-h-screen bg-sand-50 px-4 pb-20 pt-28 dark:bg-tide-950 sm:px-6 lg:px-10">
+        <div className="mx-auto max-w-7xl">
+          <p className="text-center text-muted-foreground">Loading rooms...</p>
+        </div>
+      </main>
+    );
+  }
 
   return (
     <main className="min-h-screen bg-sand-50 px-4 pb-20 pt-28 dark:bg-tide-950 sm:px-6 lg:px-10">
@@ -168,7 +180,7 @@ export default function RoomsPage() {
               >
 
                 <img
-                  src={room.image}
+                  src={roomMainImage(room)}
                   alt={`${room.volcano} room`}
                   className="h-60 w-full object-cover"
                 />

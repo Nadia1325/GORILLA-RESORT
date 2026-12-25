@@ -5,6 +5,15 @@ import { esc, isValidEmail, getKigaliDateString, roomPricing, nightsBetween } fr
 import { sendEmail, notifyManagerDashboardAction } from "./mailer.service.js";
 import { appendAudit } from "./audit.service.js";
 import { httpError } from "../httpError.js";
+import { findRoomByLabel } from "./room.service.js";
+
+// Price and tier come from the room record managed in the dashboard; the
+// original fixed rule is only a fallback for labels that match no room.
+async function pricingFor(roomLabel) {
+  const record = await findRoomByLabel(roomLabel);
+  if (!record) return roomPricing(roomLabel);
+  return { tier: record.tier, nightlyPrice: record.price, currency: record.currency };
+}
 
 export async function getUnavailableRooms(checkIn, checkOut) {
   if (!checkIn || !checkOut) return [];
@@ -30,7 +39,13 @@ export async function getUnavailableRooms(checkIn, checkOut) {
     select: { room: true },
   });
 
-  return [...new Set(items.map((booking) => booking.room))];
+  // Rooms switched to unavailable / maintenance in the dashboard are never bookable.
+  const closed = await prisma.room.findMany({
+    where: { availability: { not: "available" } },
+    select: { numeral: true, volcano: true },
+  });
+
+  return [...new Set([...items.map((booking) => booking.room), ...closed.map((r) => `Room ${r.numeral} · ${r.volcano}`)])];
 }
 
 export async function createBooking(input) {
@@ -83,10 +98,16 @@ export async function createBooking(input) {
     },
   });
 
+  const roomRecord = await findRoomByLabel(room);
+  if (roomRecord && (!roomRecord.published || roomRecord.availability !== "available")) {
+    throw httpError(409, "This room is not accepting bookings at the moment. Please choose another room.");
+  }
+
   if (overlapping) {
     throw httpError(409, "That room has just been requested for those dates. Please choose another room or different dates.");
   }
 
+  const pricing = await pricingFor(room);
   const booking = {
     id: `GRR-${Date.now().toString(36).toUpperCase()}`,
     approvalToken: crypto.randomBytes(24).toString("hex"),
@@ -100,9 +121,9 @@ export async function createBooking(input) {
     guests,
     specialRequests,
     packageName,
-    ...roomPricing(room),
+    ...pricing,
     nights: nightsBetween(checkIn, checkOut),
-    totalPrice: roomPricing(room).nightlyPrice * nightsBetween(checkIn, checkOut),
+    totalPrice: pricing.nightlyPrice * nightsBetween(checkIn, checkOut),
     status: "pending",
     createdAt: new Date().toISOString(),
   };

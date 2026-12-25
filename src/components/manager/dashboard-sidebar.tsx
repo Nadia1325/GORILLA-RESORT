@@ -8,6 +8,8 @@ import {
   FileDown,
   LogOut,
   ExternalLink,
+  Hotel,
+  Images,
 } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -17,6 +19,8 @@ import { Separator } from "@/components/ui/separator";
 export type DashboardSection =
   | "overview"
   | "bookings"
+  | "rooms"
+  | "media"
   | "messages"
   | "subscribers"
   | "emails"
@@ -24,7 +28,9 @@ export type DashboardSection =
   | "export";
 
 export const NAV_ITEMS: { id: DashboardSection; label: string; icon: typeof LayoutDashboard; badge?: (counts: SidebarCounts) => number | undefined }[] = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
+  { id: "overview", label: "Dashboard Overview", icon: LayoutDashboard },
+  { id: "rooms", label: "Room Management", icon: Hotel },
+  { id: "media", label: "Website Media Library", icon: Images },
   { id: "bookings", label: "Bookings", icon: CalendarCheck, badge: (c) => c.pendingBookings || undefined },
   { id: "messages", label: "Messages", icon: MessageSquare, badge: (c) => c.messages || undefined },
   { id: "subscribers", label: "Subscribers", icon: Users },

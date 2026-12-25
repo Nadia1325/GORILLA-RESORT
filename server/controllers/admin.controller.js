@@ -3,6 +3,7 @@ import { parseCookies, setSessionCookie, clearSessionCookie } from "../services/
 import { readAllAdminData } from "../services/dashboard.service.js";
 import { deleteBooking } from "../services/booking.service.js";
 import * as adminService from "../services/admin.service.js";
+import { getAllRooms } from "../services/room.service.js";
 
 function sendServiceError(res, error, fallbackMessage) {
   if (error.status) {
@@ -35,16 +36,11 @@ export function getMe(req, res) {
 
 export async function getDashboard(_req, res) {
   const data = await readAllAdminData();
+  const rooms = await getAllRooms();
   res.json({
     ...data,
     managerEmail: MANAGER_EMAIL,
-    rooms: [
-      { room: "Room I · MUHABURA", tier: "VIP", nightlyPrice: 350 },
-      { room: "Room II · GAHINGA", tier: "Standard", nightlyPrice: 200 },
-      { room: "Room III · SABYINYO", tier: "Standard", nightlyPrice: 200 },
-      { room: "Room IV · BISOKE", tier: "Standard", nightlyPrice: 200 },
-      { room: "Room V · KARISIMBI", tier: "Standard", nightlyPrice: 200 },
-    ],
+    rooms,
   });
 }
 

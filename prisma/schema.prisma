@@ -96,3 +96,65 @@ model ManagerSession {
   email     String
   expiresAt DateTime
 }
+
+model Room {
+  id          String   @id @default(cuid())
+  numeral     String
+  volcano     String
+  meaning     String
+  elevation   String
+  images      String[] @default([])
+  price       Int
+  currency    String   @default("USD")
+  tier        String
+  description String
+  badge       String?
+  // Extended details managed from the admin Room Management section.
+  capacityAdults   Int      @default(2)
+  capacityChildren Int      @default(0)
+  beds             Int      @default(1)
+  bedTypes         String   @default("")
+  size             String   @default("")
+  amenities        String[] @default([])
+  features         String[] @default([])
+  location         String   @default("")
+  availability     String   @default("available") // available | unavailable | maintenance
+  published        Boolean  @default(true)
+  sortOrder        Int      @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+}
+
+// Website media library. Every image the public site can show is a row here.
+// `slotKey` ties an asset to a fixed place on the website (hero, logo, ...);
+// room photos are linked through Room.images (by url).
+model MediaAsset {
+  id          String   @id @default(cuid())
+  name        String
+  description String   @default("")
+  category    String   @default("General")
+  altText     String   @default("")
+  url         String
+  slotKey     String?  @unique
+  fileId      String?
+  format      String   @default("")
+  size        Int      @default(0)
+  width       Int?
+  height      Int?
+  source      String   @default("upload") // upload | site | external
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([url])
+}
+
+// Uploaded image bytes. Kept in Postgres so uploads persist on serverless
+// hosting (Vercel has no persistent disk). Rows are immutable: replacing an
+// image creates a new file, so served files can be cached forever.
+model MediaFile {
+  id        String   @id @default(cuid())
+  data      Bytes
+  mimeType  String
+  size      Int
+  createdAt DateTime @default(now())
+}

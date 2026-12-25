@@ -2,21 +2,26 @@ import { ReactElement, useState } from "react";
 import { experiences, type Experience } from "../data";
 import SectionHeading from "./SectionHeading";
 import { useReveal } from "../hooks/useReveal";
+import { useSiteImages } from "../hooks/useSiteImage";
 
 const gallery = [
   {
+    slot: "experiences.gorilla",
     src: "https://images.pexels.com/photos/38294689/pexels-photo-38294689.jpeg?auto=compress&cs=tinysrgb&w=1400",
     caption: "Face to face with a mountain gorilla",
   },
   {
+    slot: "experiences.monkeys",
     src: "https://images.pexels.com/photos/37585247/pexels-photo-37585247.jpeg?auto=compress&cs=tinysrgb&w=1400",
     caption: "Golden monkeys in the bamboo",
   },
   {
+    slot: "experiences.drumming",
     src: "https://images.pexels.com/photos/31523716/pexels-photo-31523716.jpeg?auto=compress&cs=tinysrgb&w=1400",
     caption: "Drumming at Iby'Iwacu village",
   },
   {
+    slot: "experiences.lakes",
     src: "https://images.pexels.com/photos/19755751/pexels-photo-19755751.jpeg?auto=compress&cs=tinysrgb&w=1400",
     caption: "Morning mist over Lake Burera",
   },
@@ -63,6 +68,8 @@ export default function Experiences() {
   const [active, setActive] = useState(0);
   const headingRef = useReveal<HTMLDivElement>();
   const panelRef = useReveal<HTMLDivElement>();
+  const siteImage = useSiteImages();
+  const images = gallery.map((item) => ({ ...item, ...siteImage(item.slot, item.src, item.caption) }));
 
   return (
     <section id="experiences" className="bg-tide-900 py-24 text-sand-50">
@@ -86,8 +93,8 @@ export default function Experiences() {
           <div ref={panelRef} className="reveal">
             <div className="relative overflow-hidden rounded-3xl">
               <img
-                src={gallery[active].src}
-                alt={gallery[active].caption}
+                src={images[active].src}
+                alt={images[active].alt}
                 className="h-[420px] w-full object-cover transition-opacity duration-500"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-tide-900/70 via-transparent to-transparent" />
@@ -97,7 +104,7 @@ export default function Experiences() {
             </div>
 
             <div className="mt-4 grid grid-cols-4 gap-3">
-              {gallery.map((item, index) => (
+              {images.map((item, index) => (
                 <button
                   key={item.caption}
                   type="button"

@@ -2,8 +2,10 @@
 
 import { motion } from "framer-motion";
 import SearchWidget from "./SearchWidget";
+import { useSiteImage } from "../hooks/useSiteImage";
 
 export default function Hero() {
+  const heroImage = useSiteImage("home.hero", "/pages.png", "Mount Sabyinyo and the Volcanoes National Park landscape in Rwanda");
   return (
     <section id="top" className="relative">
 
@@ -12,8 +14,8 @@ export default function Hero() {
 
         {/* Background Cinematic Zoom */}
         <motion.img
-          src="/pages.png"
-          alt="Mount Sabyinyo and the Volcanoes National Park landscape in Rwanda"
+          src={heroImage.src}
+          alt={heroImage.alt}
           className="absolute inset-0 h-full w-full object-cover"
           initial={{
             scale: 1.15,

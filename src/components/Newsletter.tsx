@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2 } from "lucide-react";
 import { useReveal } from "../hooks/useReveal";
 import { api } from "../api";
+import { useSiteImage } from "../hooks/useSiteImage";
 
 function Icon({ children }: { children: React.ReactNode }) {
   return (
@@ -13,6 +14,7 @@ function Icon({ children }: { children: React.ReactNode }) {
 }
 
 export default function Newsletter() {
+  const background = useSiteImage("newsletter.background", "/contact-resort.jpg", "Gorilla Recreational Resort building");
   const [email, setEmail] = useState("");
   const [status, setStatus] = useState("");
   const [sending, setSending] = useState(false);
@@ -98,8 +100,8 @@ export default function Newsletter() {
               <div className="absolute inset-0 rounded-full border-[7px] border-sand-50 shadow-[0_18px_55px_rgba(11,79,74,0.22)] dark:border-tide-900" />
               <div className="absolute inset-[7px] overflow-hidden rounded-full bg-tide-950">
                 <img
-                  src="/contact-resort.jpg"
-                  alt="Gorilla Recreational Resort building"
+                  src={background.src}
+                  alt={background.alt}
                   className="absolute inset-0 h-full w-full object-cover"
                 />
                 <div className="absolute inset-0 bg-tide-950/70" />

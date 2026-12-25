@@ -1,6 +1,8 @@
 import { useReveal } from "../hooks/useReveal";
+import { useSiteImages } from "../hooks/useSiteImage";
 
 interface MenuItem {
+  slot: string;
   title: string;
   tag: string;
   text: string;
@@ -11,6 +13,7 @@ interface MenuItem {
 // photos whenever you have them; the layout doesn't need to change.
 const menu: MenuItem[] = [
   {
+    slot: "bar.menu.coffee",
     title: "Coffee & Tea Corner",
     tag: "Slow mornings",
     text: "Rwandan coffee and hand-picked tea, served on the terrace as the mist clears over the hills.",
@@ -18,6 +21,7 @@ const menu: MenuItem[] = [
       "https://images.pexels.com/photos/17205573/pexels-photo-17205573.jpeg?auto=compress&cs=tinysrgb&w=1200",
   },
   {
+    slot: "bar.menu.juices",
     title: "Fresh Juices",
     tag: "Made to order",
     text: "Passion fruit, mango and tree tomato, pressed fresh each morning from local produce.",
@@ -25,6 +29,7 @@ const menu: MenuItem[] = [
       "https://images.pexels.com/photos/12954679/pexels-photo-12954679.jpeg?auto=compress&cs=tinysrgb&w=1200",
   },
   {
+    slot: "bar.menu.mocktails",
     title: "Mocktails & Refreshments",
     tag: "After the trail",
     text: "Cool down after a trek with a mint-lime cooler or a ginger spritz on the open-air deck.",
@@ -32,6 +37,7 @@ const menu: MenuItem[] = [
       "https://images.pexels.com/photos/5668200/pexels-photo-5668200.jpeg?auto=compress&cs=tinysrgb&w=1200",
   },
   {
+    slot: "bar.menu.snacks",
     title: "Bar Snacks & Platters",
     tag: "Light bites",
     text: "Cheese, nuts and seasonal fruit — easy sharing plates for a slow evening under the trees.",
@@ -54,6 +60,8 @@ const services = [
 ];
 
 export default function OutdoorBar() {
+  const siteImage = useSiteImages();
+  const heroImage = siteImage("bar.hero", "/outdoor.jpeg", "Gorilla Recreational Resort's open-air forest terrace bar in the evening");
   const heroRef = useReveal<HTMLDivElement>();
   const menuRef = useReveal<HTMLDivElement>();
 
@@ -67,8 +75,8 @@ export default function OutdoorBar() {
         >
           <div className="relative h-[360px] sm:h-[420px]">
             <img
-              src="/outdoor.jpeg"
-              alt="Gorilla Recreational Resort's open-air forest terrace bar in the evening"
+              src={heroImage.src}
+              alt={heroImage.alt}
               className="obar-kenburns absolute inset-0 h-full w-full object-cover"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-tide-950/95 via-tide-950/45 to-tide-950/10" />
@@ -113,8 +121,8 @@ export default function OutdoorBar() {
             >
               <div className="relative h-40 overflow-hidden">
                 <img
-                  src={item.image}
-                  alt={item.title}
+                  src={siteImage(item.slot, item.image, item.title).src}
+                  alt={siteImage(item.slot, item.image, item.title).alt}
                   loading="lazy"
                   className="h-full w-full object-cover transition duration-700 group-hover:scale-105"
                 />

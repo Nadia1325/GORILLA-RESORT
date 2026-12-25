@@ -15,9 +15,12 @@ import {
 export async function login(email, password) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
+  console.log("Login attempt:", { normalizedEmail, MANAGER_LOGIN_EMAIL, emailMatch: normalizedEmail === MANAGER_LOGIN_EMAIL });
+
   if (normalizedEmail !== MANAGER_LOGIN_EMAIL || !passwordMatches(password)) {
     await appendAudit("manager_login_failed", { email: normalizedEmail });
-    await notifyManagerDashboardAction("Unauthorized manager login attempt", {
+    // Don't block login if email notification fails
+    void notifyManagerDashboardAction("Unauthorized manager login attempt", {
       attemptedEmail: normalizedEmail || "No email provided",
       result: "Denied",
     });
@@ -26,7 +29,8 @@ export async function login(email, password) {
 
   const token = await createManagerSession(MANAGER_LOGIN_EMAIL);
   await appendAudit("manager_login", { email: MANAGER_LOGIN_EMAIL });
-  await notifyManagerDashboardAction("Manager logged in", {
+  // Don't block login if email notification fails
+  void notifyManagerDashboardAction("Manager logged in", {
     managerEmail: MANAGER_LOGIN_EMAIL,
     result: "Successful",
   });

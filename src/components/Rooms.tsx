@@ -1,4 +1,5 @@
-import { rooms, type Room } from "../data";
+import { Link } from "react-router-dom";
+import { usePublicRooms, roomMainImage } from "../hooks/usePublicRooms";
 import SectionHeading from "./SectionHeading";
 import { useReveal } from "../hooks/useReveal";
 
@@ -10,6 +11,15 @@ function trilingualLabel(numeral: string) {
 
 export default function Rooms() {
   const headingRef = useReveal<HTMLDivElement>();
+  const { rooms, loading } = usePublicRooms();
+
+  if (loading) {
+    return (
+      <section id="rooms" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-10">
+        <p className="text-center text-muted-foreground">Loading rooms...</p>
+      </section>
+    );
+  }
 
   return (
     <section id="rooms" className="mx-auto max-w-7xl px-4 py-16 sm:px-6 sm:py-24 lg:px-10">
@@ -22,12 +32,12 @@ export default function Rooms() {
           title="Five rooms, five Virunga peaks"
           description="Muhabura, Gahinga, Sabyinyo, Bisoke and Karisimbi — the five volcanoes visible from Musanze — each lend a room its name and character."
         />
-        <a
-          href="#contact"
+        <Link
+          to="/rooms"
           className="hidden shrink-0 text-sm font-semibold text-tide-700 underline decoration-tide-700/30 underline-offset-4 hover:decoration-tide-700 dark:text-gold-300 dark:decoration-gold-300/40 dark:hover:decoration-gold-300 sm:inline-flex"
         >
-          Ask about all five →
-        </a>
+          View all rooms →
+        </Link>
       </div>
 
       <div className="mt-10 grid grid-cols-1 gap-6 sm:mt-12 sm:grid-cols-2 sm:gap-8 lg:grid-cols-3">
@@ -39,7 +49,7 @@ export default function Rooms() {
   );
 }
 
-function RoomCard({ room, delay }: { room: Room; delay: number }) {
+function RoomCard({ room, delay }: { room: any; delay: number }) {
   const ref = useReveal<HTMLDivElement>();
   const [en, fr, rw] = trilingualLabel(room.numeral);
 
@@ -51,7 +61,7 @@ function RoomCard({ room, delay }: { room: Room; delay: number }) {
     >
       <div className="relative h-52 overflow-hidden sm:h-56">
         <img
-          src={room.image}
+          src={roomMainImage(room)}
           alt={`${en} — ${room.volcano}`}
           loading="lazy"
           className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"

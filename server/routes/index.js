@@ -6,6 +6,8 @@ import subscribeRoutes from "./subscribe.routes.js";
 import contactRoutes from "./contact.routes.js";
 import adminRoutes from "./admin.routes.js";
 import exportRoutes from "./export.routes.js";
+import roomRoutes from "./room.routes.js";
+import mediaRoutes from "./media.routes.js";
 
 const router = Router();
 
@@ -14,6 +16,8 @@ router.use(availabilityRoutes);
 router.use(bookingRoutes);
 router.use(subscribeRoutes);
 router.use(contactRoutes);
+router.use(roomRoutes);
+router.use(mediaRoutes);
 router.use("/admin", adminRoutes);
 router.use("/admin", exportRoutes);
 

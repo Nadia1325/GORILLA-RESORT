@@ -184,16 +184,20 @@ export function OverviewSection({ bookings, rooms, dateRange, customRange }: Ove
             <span className="eyebrow">Inventory & pricing</span>
             <CardTitle className="mt-1">Room rates</CardTitle>
           </div>
-          <p className="text-xs opacity-60">VIP Room I: $350/night · All other rooms: $200/night</p>
+          <p className="text-xs opacity-60">Live rates from Room Management</p>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             {rooms.map((r: any) => (
-              <div key={r.room} className="rounded-2xl bg-secondary p-4">
-                <p className="text-xs uppercase tracking-widest2 opacity-50">{r.tier}</p>
-                <p className="mt-1 font-semibold">{r.room}</p>
+              <div key={r.id} className="rounded-2xl bg-secondary p-4">
+                <p className="text-xs uppercase tracking-widest2 opacity-50">
+                  {r.tier}
+                  {!r.published && " · Draft"}
+                  {r.published && r.availability && r.availability !== "available" && " · Unavailable"}
+                </p>
+                <p className="mt-1 font-semibold">Room {r.numeral} · {r.volcano}</p>
                 <p className="mt-2 text-lg font-semibold">
-                  ${r.nightlyPrice}
+                  {r.currency && r.currency !== "USD" ? `${r.price} ${r.currency}` : `$${r.price}`}
                   <span className="text-xs font-normal opacity-50"> / night</span>
                 </p>
               </div>

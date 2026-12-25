@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useLocation } from "react-router-dom";
 import ThemeToggle from "./ThemeToggle";
 import { useTheme } from "../hooks/useTheme";
+import { useSiteImage } from "../hooks/useSiteImage";
 
 const links = [
   { label: "Rooms", href: "/rooms" },
@@ -12,6 +13,7 @@ const links = [
 ];
 
 export default function Navbar() {
+  const logo = useSiteImage("brand.logo", "/logo.jpg", "Gorilla Recreational Resort crest");
   const [scrolled, setScrolled] = useState(false);
   const [open, setOpen] = useState(false);
   const { theme, toggleTheme } = useTheme();
@@ -40,8 +42,8 @@ export default function Navbar() {
       <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10">
         <a href="/" className="flex min-w-0 shrink-0 items-center gap-3">
           <img
-            src="/logo.jpg"
-            alt="Gorilla Recreational Resort crest"
+            src={logo.src}
+            alt={logo.alt}
             className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-gold-400/70"
           />
           <span className="flex min-w-0 flex-col leading-tight">

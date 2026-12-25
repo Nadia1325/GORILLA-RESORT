@@ -1,5 +1,9 @@
 const API_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 
+// Uploaded images are served by the API ("/api/media/file/..."). When the API
+// runs on a different host than the website, point those paths at it.
+export const mediaSrc = (url?: string) => (url && url.startsWith("/api/") ? `${API_URL}${url}` : url || "");
+
 async function request<T>(path: string, options?: RequestInit): Promise<T> {
   let response: Response;
   try {
@@ -14,6 +18,32 @@ async function request<T>(path: string, options?: RequestInit): Promise<T> {
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data.message || `Request failed (${response.status}).`);
   return data as T;
+}
+
+function metaQuery(meta: Record<string, string | number | undefined>) {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(meta)) {
+    if (value !== undefined && value !== "") query.set(key, String(value));
+  }
+  return query.toString();
+}
+
+// Images are sent as raw bytes (not JSON/base64) to keep uploads small.
+async function sendImage(path: string, file: Blob): Promise<any> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}/api${path}`, {
+      method: "POST",
+      headers: { "Content-Type": file.type },
+      credentials: "include",
+      body: file,
+    });
+  } catch {
+    throw new Error("Unable to connect to the resort server.");
+  }
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.message || `Upload failed (${response.status}).`);
+  return data;
 }
 
 export const api = {
@@ -31,6 +61,23 @@ export const api = {
   deleteSubscriber: (id: string) => request<{ message: string }>(`/admin/subscribers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   forgotPassword: (email: string) => request<{ message: string }>("/admin/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
   resetPassword: (token: string, password: string) => request<{ message: string }>("/admin/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
+  getRooms: () => request<any[]>("/rooms"),
+  getRoom: (id: string) => request<any>(`/rooms/${encodeURIComponent(id)}`),
+  siteImages: () => request<Record<string, { url: string; alt: string }>>("/site-images"),
+  adminRooms: () => request<any[]>("/admin/rooms"),
+  createRoom: (data: Record<string, any>) => request<any>("/admin/rooms", { method: "POST", body: JSON.stringify(data) }),
+  updateRoom: (id: string, data: Record<string, any>) => request<any>(`/admin/rooms/${encodeURIComponent(id)}`, { method: "PUT", body: JSON.stringify(data) }),
+  deleteRoom: (id: string, deletePhotos = false) =>
+    request<{ message: string; room: any; removedPhotos: number }>(`/admin/rooms/${encodeURIComponent(id)}${deletePhotos ? "?deletePhotos=1" : ""}`, { method: "DELETE" }),
+  mediaLibrary: () => request<any>("/admin/media"),
+  uploadMedia: (file: Blob, meta: Record<string, string | number | undefined>) =>
+    sendImage(`/admin/media/upload?${metaQuery(meta)}`, file),
+  replaceMedia: (id: string, file: Blob, meta: Record<string, string | number | undefined> = {}) =>
+    sendImage(`/admin/media/${encodeURIComponent(id)}/replace?${metaQuery(meta)}`, file),
+  updateMedia: (id: string, data: Record<string, any>) =>
+    request<any>(`/admin/media/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(data) }),
+  deleteMedia: (id: string, force = false) =>
+    request<{ message: string; removedFromRooms: string[]; clearedSlot: string | null }>(`/admin/media/${encodeURIComponent(id)}${force ? "?force=1" : ""}`, { method: "DELETE" }),
   exportActivities: async (query: string) => {
     let response: Response;
     try {
