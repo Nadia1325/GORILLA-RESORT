@@ -72,14 +72,27 @@ export async function deleteSubscriberHandler(req, res) {
 }
 
 export async function postForgotPassword(req, res) {
-  const message = await adminService.requestPasswordReset(req.body?.email);
-  res.json({ message });
+  try {
+    const message = await adminService.requestPasswordReset(req.body?.email);
+    res.json({ message });
+  } catch (error) {
+    sendServiceError(res, error, "Could not send the reset link.");
+  }
+}
+
+export async function getResetPasswordCheck(req, res) {
+  try {
+    res.set("Cache-Control", "no-store");
+    res.json(await adminService.checkResetToken(req.query.token));
+  } catch (error) {
+    sendServiceError(res, error, "Could not check the reset link.");
+  }
 }
 
 export async function postResetPassword(req, res) {
   try {
     await adminService.resetPassword(String(req.body?.token || ""), String(req.body?.password || ""));
-    res.json({ message: "Manager password reset successfully. You can now sign in with the new password." });
+    res.json({ message: "Password changed successfully. You can now sign in with your new password." });
   } catch (error) {
     sendServiceError(res, error, "Could not reset password.");
   }

@@ -60,6 +60,7 @@ export const api = {
   deleteMessage: (id: string) => request<{ message: string }>(`/admin/messages/${encodeURIComponent(id)}`, { method: "DELETE" }),
   deleteSubscriber: (id: string) => request<{ message: string }>(`/admin/subscribers/${encodeURIComponent(id)}`, { method: "DELETE" }),
   forgotPassword: (email: string) => request<{ message: string }>("/admin/forgot-password", { method: "POST", body: JSON.stringify({ email }) }),
+  checkResetToken: (token: string) => request<{ valid: boolean; expiresAt: string | null }>(`/admin/reset-password/check?token=${encodeURIComponent(token)}`),
   resetPassword: (token: string, password: string) => request<{ message: string }>("/admin/reset-password", { method: "POST", body: JSON.stringify({ token, password }) }),
   getRooms: () => request<any[]>("/rooms"),
   getRoom: (id: string) => request<any>(`/rooms/${encodeURIComponent(id)}`),

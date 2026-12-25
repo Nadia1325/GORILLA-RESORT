@@ -2,6 +2,11 @@ import crypto from "crypto";
 import { prisma } from "../db.js";
 import { MANAGER_LOGIN_EMAIL, SESSION_COOKIE, SESSION_TTL_MS } from "../config/index.js";
 
+import { httpError } from "../httpError.js";
+
+// Credentials from .env are only the starting point; once the password is
+// set or reset it lives in the AdminAuth table, which every server instance
+// reads at login so a change takes effect everywhere at once.
 let managerPasswordHash = String(process.env.MANAGER_PASSWORD_HASH || "");
 let managerPasswordSalt = String(process.env.MANAGER_PASSWORD_SALT || "");
 
@@ -9,47 +14,48 @@ export function hashPassword(password, salt) {
   return crypto.scryptSync(password, salt, 64).toString("hex");
 }
 
-export async function loadManagerAuth() {
-  // Always use environment variables when database is unavailable
-  // This ensures admin login works even without database connection
-  if (!managerPasswordHash || !managerPasswordSalt) {
-    managerPasswordHash = String(process.env.MANAGER_PASSWORD_HASH || "");
-    managerPasswordSalt = String(process.env.MANAGER_PASSWORD_SALT || "");
-  }
-
+async function refreshManagerCredentials() {
   try {
-    const saved = await prisma.adminAuth.findUnique({
-      where: { email: MANAGER_LOGIN_EMAIL },
-    });
+    const saved = await prisma.adminAuth.findUnique({ where: { email: MANAGER_LOGIN_EMAIL } });
     if (saved?.passwordHash && saved?.passwordSalt) {
       managerPasswordHash = saved.passwordHash;
       managerPasswordSalt = saved.passwordSalt;
     }
   } catch (error) {
-    // Environment credentials remain the initial source of truth.
+    // Keep the last known credentials if the database is briefly unreachable.
     console.error("Could not load manager auth from database:", error.message);
-    console.log("Using environment variables for authentication");
   }
 }
 
-export function passwordMatches(password) {
+export async function loadManagerAuth() {
+  await refreshManagerCredentials();
+}
+
+export async function passwordMatches(password) {
+  await refreshManagerCredentials();
   if (!managerPasswordHash || !managerPasswordSalt) {
-    console.error("Password hash or salt is missing:", { hasHash: !!managerPasswordHash, hasSalt: !!managerPasswordSalt });
+    console.error("Manager password is not configured.");
     return false;
   }
-  const actual = Buffer.from(hashPassword(password, managerPasswordSalt), "hex");
+  const actual = Buffer.from(hashPassword(String(password || ""), managerPasswordSalt), "hex");
   const expected = Buffer.from(managerPasswordHash, "hex");
-  const matches = actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
-  if (!matches) {
-    console.error("Password does not match");
-  }
-  return matches;
+  return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
 
-// Lets a password reset take effect immediately, without an import re-read.
-export function setManagerCredentials(hash, salt) {
+// Saves a new manager password (hashed with a fresh salt) and signs out every
+// existing session, so an old browser cannot stay logged in after a reset.
+export async function setManagerPassword(password) {
+  const salt = crypto.randomBytes(16).toString("hex");
+  const hash = hashPassword(password, salt);
+  await prisma.adminAuth.upsert({
+    where: { email: MANAGER_LOGIN_EMAIL },
+    create: { email: MANAGER_LOGIN_EMAIL, passwordHash: hash, passwordSalt: salt },
+    update: { passwordHash: hash, passwordSalt: salt },
+  });
   managerPasswordHash = hash;
   managerPasswordSalt = salt;
+  await prisma.managerSession.deleteMany({}).catch(() => {});
+  return { hash, salt };
 }
 
 export function parseCookies(req) {
@@ -74,15 +80,19 @@ export function clearSessionCookie(res) {
 
 export async function createManagerSession(email) {
   const token = crypto.randomBytes(32).toString("hex");
-  try {
-    await prisma.managerSession.create({
-      data: { token, email, expiresAt: new Date(Date.now() + SESSION_TTL_MS) },
-    });
-  } catch (error) {
-    console.error("Could not create session in database, using in-memory fallback:", error.message);
-    // Session will still work but won't persist across server restarts
+  const data = { token, email, expiresAt: new Date(Date.now() + SESSION_TTL_MS) };
+  // A session that was not saved would log the manager straight back out, so
+  // retry once (the database may be waking up) and otherwise say so clearly.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      await prisma.managerSession.create({ data });
+      return token;
+    } catch (error) {
+      console.error("Could not create manager session:", error.message);
+      if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 1500));
+    }
   }
-  return token;
+  throw httpError(503, "The database is not reachable right now. Please wait a few seconds and sign in again.");
 }
 
 export async function destroyManagerSession(token) {

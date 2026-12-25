@@ -1,7 +1,7 @@
 import { prisma } from "../db.js";
 import { FRONTEND_URL, MANAGER_EMAIL } from "../config/index.js";
 import { esc, isValidEmail } from "../utils.js";
-import { mailer } from "./mailer.service.js";
+import { sendEmail } from "./mailer.service.js";
 import { httpError } from "../httpError.js";
 
 export async function subscribeEmail(rawEmail) {
@@ -29,16 +29,15 @@ export async function subscribeEmail(rawEmail) {
   // Email delivery is attempted after the subscription is safely saved.
   let emailSent = false;
   try {
-    const transport = mailer();
-
-    await transport.sendMail({
+    await sendEmail({
       from: `Gorilla Recreational Resort <${process.env.GMAIL_USER}>`,
       to: MANAGER_EMAIL,
+      replyTo: email,
       subject: "New Musanze Dispatch subscriber",
       html: `<p>New subscriber: <b>${esc(email)}</b></p>`,
     });
 
-    await transport.sendMail({
+    await sendEmail({
       from: `Gorilla Recreational Resort <${process.env.GMAIL_USER}>`,
       to: email,
       subject: "Welcome to the Musanze Dispatch",

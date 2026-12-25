@@ -151,6 +151,7 @@ export async function createBooking(input) {
     await sendEmail({
       from: `Gorilla Recreational Resort <${process.env.GMAIL_USER}>`,
       to: MANAGER_EMAIL,
+      replyTo: email,
       subject: `🟡 NEW BOOKING REQUEST — ${booking.id}`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;background:#f8f3e9;padding:25px;border-radius:18px;">

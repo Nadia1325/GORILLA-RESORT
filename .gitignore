@@ -11,3 +11,7 @@ dist
 *.tsbuildinfo
 vite.config.js
 vite.config.d.ts
+
+# Local helpers that read or write secrets
+setup-env.js
+check-env.js

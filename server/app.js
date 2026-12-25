@@ -11,33 +11,38 @@ import apiRoutes from "./routes/index.js";
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
 
+// Behind Vercel's (or Vite's) proxy: use the real client IP for rate limits.
+app.set("trust proxy", 1);
+
 // CSP is off: the site loads photos directly from Pexels, and a default-src
 // 'self' policy would silently break every image. The rest of Helmet's
 // headers (clickjacking, MIME-sniffing, etc.) still apply.
 app.use(helmet({ contentSecurityPolicy: false }));
 
-// Allow the configured frontend plus any localhost port in dev; block everything else.
+// Allow the site itself, the configured frontend, and any localhost port in dev; block everything else.
 app.use(
-  cors({
-    origin: (origin, callback) => {
-      if (!origin) return callback(null, true);
+  cors((req, callback) => {
+    const deny = () => callback(new Error("CORS blocked this frontend origin."));
+    const allow = () => callback(null, { origin: true });
+    const origin = req.headers.origin;
+    if (!origin) return allow();
+    // The site calling its own API (same host) is not cross-origin at all.
+    try { if (new URL(origin).host === req.headers.host) return allow(); } catch { return deny(); }
 
-      const allowed = new Set([
-        FRONTEND_URL,
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:4173",
-        "http://127.0.0.1:4173",
-      ]);
+    const allowed = new Set([
+      FRONTEND_URL,
+      "http://localhost:5173",
+      "http://127.0.0.1:5173",
+      "http://localhost:4173",
+      "http://127.0.0.1:4173",
+    ]);
+    if (allowed.has(origin)) return allow();
 
-      if (allowed.has(origin)) return callback(null, true);
+    if (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
+      return allow();
+    }
 
-      if (process.env.NODE_ENV !== "production" && /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) {
-        return callback(null, true);
-      }
-
-      return callback(new Error("CORS blocked this frontend origin."));
-    },
+    return deny();
   })
 );
 app.use(express.json({ limit: '10mb' }));

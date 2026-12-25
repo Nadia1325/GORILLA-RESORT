@@ -11,7 +11,8 @@
     "preview": "vite preview",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
-    "db:seed": "node prisma/seed.js"
+    "db:seed": "node prisma/seed.js",
+    "set-manager-password": "node server/scripts/set-manager-password.js"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

@@ -6,25 +6,32 @@ import { sendEmail, notifyManagerDashboardAction } from "./mailer.service.js";
 import { appendAudit } from "./audit.service.js";
 import {
   passwordMatches,
-  hashPassword,
-  setManagerCredentials,
+  setManagerPassword,
   createManagerSession,
   destroyManagerSession,
 } from "./auth.service.js";
 
+export const MIN_PASSWORD_LENGTH = 8;
+const RESET_LINK_MINUTES = 30;
+
+// Reset tokens are stored only as a SHA-256 hash, so a database leak cannot be
+// turned into a working reset link.
+const hashToken = (token) => crypto.createHash("sha256").update(String(token)).digest("hex");
+
 export async function login(email, password) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
-  console.log("Login attempt:", { normalizedEmail, MANAGER_LOGIN_EMAIL, emailMatch: normalizedEmail === MANAGER_LOGIN_EMAIL });
+  const emailOk = normalizedEmail === MANAGER_LOGIN_EMAIL;
+  const passwordOk = await passwordMatches(password);
 
-  if (normalizedEmail !== MANAGER_LOGIN_EMAIL || !passwordMatches(password)) {
+  if (!emailOk || !passwordOk) {
     await appendAudit("manager_login_failed", { email: normalizedEmail });
     // Don't block login if email notification fails
     void notifyManagerDashboardAction("Unauthorized manager login attempt", {
       attemptedEmail: normalizedEmail || "No email provided",
       result: "Denied",
     });
-    throw httpError(401, "You are not the manager. Only the authorized manager account can sign in.");
+    throw httpError(401, "Incorrect email or password. Only the authorized manager account can sign in.");
   }
 
   const token = await createManagerSession(MANAGER_LOGIN_EMAIL);
@@ -71,14 +78,14 @@ export async function deleteSubscriber(id) {
   return deleted;
 }
 
-const GENERIC_RESET_MESSAGE = "If that manager email is registered, a password reset link has been sent.";
+const GENERIC_RESET_MESSAGE = "If that email belongs to the manager account, a password reset link has been sent to it. Check the inbox (and the spam folder). The link works for 30 minutes.";
 
 export async function requestPasswordReset(email) {
   const normalizedEmail = String(email || "").trim().toLowerCase();
 
   if (normalizedEmail !== MANAGER_LOGIN_EMAIL) {
     await appendAudit("manager_password_reset_failed", { email: normalizedEmail });
-    await notifyManagerDashboardAction("Unauthorized password reset attempt", {
+    void notifyManagerDashboardAction("Unauthorized password reset attempt", {
       attemptedEmail: normalizedEmail || "No email provided",
       result: "Denied",
     });
@@ -86,62 +93,66 @@ export async function requestPasswordReset(email) {
   }
 
   const token = crypto.randomBytes(32).toString("hex");
-  const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
+  const expiresAt = new Date(Date.now() + RESET_LINK_MINUTES * 60 * 1000);
   await prisma.adminReset.upsert({
     where: { id: 1 },
-    create: { id: 1, token, expiresAt },
-    update: { token, expiresAt, usedAt: null },
+    create: { id: 1, token: hashToken(token), expiresAt },
+    update: { token: hashToken(token), expiresAt, usedAt: null },
   });
 
   const resetUrl = `${FRONTEND_URL}/manager/reset-password?token=${encodeURIComponent(token)}`;
-  await notifyManagerDashboardAction("Manager password reset requested", {
-    managerEmail: MANAGER_LOGIN_EMAIL,
-    result: "Reset link sent",
-  });
+  const expiresText = expiresAt.toLocaleString("en-US", { timeZone: "Africa/Kigali", dateStyle: "medium", timeStyle: "short" });
 
   try {
     await sendEmail({
       from: `Gorilla Recreational Resort <${process.env.GMAIL_USER}>`,
       to: MANAGER_LOGIN_EMAIL,
-      subject: "🔐 Gorilla Resort manager password reset",
-      html: `<div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:28px;background:#f8f3e9;border-radius:18px"><h1>Reset manager password</h1><p>A password reset was requested for the resort manager dashboard.</p><p><a href="${resetUrl}" style="display:inline-block;padding:14px 20px;background:#0b1d0a;color:white;text-decoration:none;border-radius:8px;font-weight:bold">RESET PASSWORD</a></p><p>This link expires in 30 minutes. If you did not request it, ignore this email.</p></div>`,
+      subject: "🔐 Reset your Gorilla Resort manager password",
+      html: `<div style="font-family:Arial,sans-serif;max-width:650px;margin:auto;padding:28px;background:#f8f3e9;border-radius:18px;color:#172016"><h1 style="margin-top:0">Reset manager password</h1><p>A password reset was requested for the Gorilla Recreational Resort manager dashboard.</p><p><a href="${resetUrl}" style="display:inline-block;padding:14px 20px;background:#0b1d0a;color:white;text-decoration:none;border-radius:8px;font-weight:bold">RESET PASSWORD</a></p><p style="font-size:13px">Or open this link: <br><a href="${resetUrl}">${resetUrl}</a></p><p>This link works once and expires in ${RESET_LINK_MINUTES} minutes (${expiresText}, Kigali time). If you did not request it, you can ignore this email — your password stays the same.</p></div>`,
     });
   } catch (error) {
     console.error("Reset email failed:", error);
+    throw httpError(503, "The reset email could not be sent right now. Please try again in a minute.");
   }
 
+  await appendAudit("manager_password_reset_requested", { email: MANAGER_LOGIN_EMAIL });
   return GENERIC_RESET_MESSAGE;
 }
 
+async function findValidReset(token) {
+  if (!token) return null;
+  const reset = await prisma.adminReset.findUnique({ where: { id: 1 } });
+  if (!reset || reset.usedAt || reset.expiresAt <= new Date()) return null;
+  const expected = Buffer.from(reset.token);
+  const actual = Buffer.from(hashToken(token));
+  if (expected.length !== actual.length || !crypto.timingSafeEqual(expected, actual)) return null;
+  return reset;
+}
+
+export async function checkResetToken(token) {
+  const reset = await findValidReset(String(token || ""));
+  return { valid: Boolean(reset), expiresAt: reset?.expiresAt || null };
+}
+
 export async function resetPassword(token, password) {
-  if (password.length < 10) {
-    throw httpError(400, "Choose a password with at least 10 characters.");
+  if (password.length < MIN_PASSWORD_LENGTH) {
+    throw httpError(400, `Choose a password with at least ${MIN_PASSWORD_LENGTH} characters.`);
+  }
+  if (password.length > 200) {
+    throw httpError(400, "That password is too long.");
   }
 
-  let reset;
-  try {
-    reset = await prisma.adminReset.findUnique({ where: { id: 1 } });
-  } catch {
-    reset = null;
+  const reset = await findValidReset(token);
+  if (!reset) {
+    throw httpError(400, "This reset link is invalid, already used, or expired. Please request a new one.");
   }
 
-  if (!reset || reset.usedAt || reset.token !== token || reset.expiresAt <= new Date()) {
-    throw httpError(400, "This reset link is invalid or expired.");
-  }
-
-  const salt = crypto.randomBytes(16).toString("hex");
-  const hash = hashPassword(password, salt);
-  setManagerCredentials(hash, salt);
-
-  await prisma.adminAuth.upsert({
-    where: { email: MANAGER_LOGIN_EMAIL },
-    create: { email: MANAGER_LOGIN_EMAIL, passwordHash: hash, passwordSalt: salt },
-    update: { passwordHash: hash, passwordSalt: salt },
-  });
+  // Mark the link used first so it can never be replayed.
   await prisma.adminReset.update({ where: { id: 1 }, data: { usedAt: new Date() } });
+  await setManagerPassword(password);
   await appendAudit("manager_password_reset", { email: MANAGER_LOGIN_EMAIL });
   await notifyManagerDashboardAction("Manager password changed", {
     managerEmail: MANAGER_LOGIN_EMAIL,
-    result: "Successful",
+    result: "Successful — all devices were signed out",
   });
 }

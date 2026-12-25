@@ -40,6 +40,7 @@ export default function ManagerDashboardPage() {
   const [forgot, setForgot] = useState(false);
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotStatus, setForgotStatus] = useState("");
+  const [forgotOk, setForgotOk] = useState(false);
   const [forgotBusy, setForgotBusy] = useState(false);
   const [section, setSection] = useState<DashboardSection>("overview");
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
@@ -162,8 +163,8 @@ export default function ManagerDashboardPage() {
 
   const sendReset = async (e: FormEvent) => {
     e.preventDefault(); setForgotStatus(""); setForgotBusy(true);
-    try { const r = await api.forgotPassword(forgotEmail); setForgotStatus(r.message); }
-    catch (err) { setForgotStatus(err instanceof Error ? err.message : "Could not request reset."); }
+    try { const r = await api.forgotPassword(forgotEmail); setForgotOk(true); setForgotStatus(r.message); }
+    catch (err) { setForgotOk(false); setForgotStatus(err instanceof Error ? err.message : "Could not request reset."); }
     finally { setForgotBusy(false); }
   };
 
@@ -211,8 +212,8 @@ export default function ManagerDashboardPage() {
             <Button className="w-full" type="submit" loading={loginBusy}>Sign in securely</Button>
             {loginError && <p className="rounded-xl bg-red-500/10 p-3 text-sm text-red-700 dark:text-red-300">{loginError}</p>}
           </form>
-          <button onClick={()=>setForgot(v=>!v)} className="mt-5 text-sm font-semibold text-tide-700 underline dark:text-gold-300">Forgot password?</button>
-          {forgot && <form onSubmit={sendReset} className="mt-4 space-y-3 rounded-2xl bg-sand-100 p-4 dark:bg-tide-900"><p className="text-xs text-ink/60 dark:text-sand-100/60">Enter the manager email and a reset link will be sent there.</p><Input required type="email" value={forgotEmail} onChange={e=>setForgotEmail(e.target.value)} placeholder="Manager email"/><Button variant="outline" className="w-full" type="submit" loading={forgotBusy}>Send reset link</Button>{forgotStatus&&<p className="text-xs">{forgotStatus}</p>}</form>}
+          <button type="button" onClick={()=>{ setForgot(v=>!v); if (!forgotEmail) setForgotEmail(email); setForgotStatus(""); }} className="mt-5 text-sm font-semibold text-tide-700 underline dark:text-gold-300">Forgot password?</button>
+          {forgot && <form onSubmit={sendReset} className="mt-4 space-y-3 rounded-2xl bg-sand-100 p-4 dark:bg-tide-900"><p className="text-xs text-ink/60 dark:text-sand-100/60">Enter the manager email and a reset link will be sent there.</p><Input required type="email" value={forgotEmail} onChange={e=>setForgotEmail(e.target.value)} placeholder="Manager email"/><Button variant="outline" className="w-full" type="submit" loading={forgotBusy}>Send reset link</Button>{forgotStatus&&<p role="status" className={`rounded-xl p-3 text-xs ${forgotOk ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : "bg-red-500/10 text-red-700 dark:text-red-300"}`}>{forgotStatus}</p>}</form>}
         </div>
       </div>
     </main>
